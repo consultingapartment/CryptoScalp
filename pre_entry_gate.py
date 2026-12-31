@@ -332,9 +332,9 @@ def check_live_entry_gate(
             reasons.append(f"book_ticker_{book_fresh['freshness_status'].lower()}(age={book_fresh['age_ms']}ms)")
         if not std_d["depth_is_fresh"]:
             reasons.append(f"order_book_{std_d['depth_freshness_status'].lower()}(age={std_d['depth_age_ms']}ms)")
-        if not std_d["std_depth_band_fully_covered"]:
-            reasons.append("std_depth_band_uncovered")
         if std_d["std_min_side_depth_usdt"] < pos_usdt * gc["min_depth_to_pos_ratio"]:
+            if not std_d["std_depth_band_fully_covered"]:
+                reasons.append("std_depth_band_uncovered")
             reasons.append(f"std_depth_thin(${std_d['std_min_side_depth_usdt']:,.0f})")
 
     next_fund_ms = int(prem["nextFundingTime"])
