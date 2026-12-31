@@ -234,9 +234,7 @@ def run_0600_scanner() -> pd.DataFrame:
         std_d["depth_clock_skew_ms"] = d_fresh["clock_skew_ms"]
         std_d["depth_freshness_status"] = d_fresh["freshness_status"]
         std_d["depth_is_fresh"] = d_fresh["is_fresh"]
-        passes_depth = bool(
-            std_d["std_depth_band_fully_covered"] and std_d["std_min_side_depth_usdt"] >= min_depth_req
-        )
+        passes_depth = bool(std_d["std_min_side_depth_usdt"] >= min_depth_req)
         passes_5m_vol = row["median_5m_vol_usdt"] >= sc["min_median_5m_vol_usdt"]
         passes_freshness = bool(std_d["depth_is_fresh"] and row["book_is_fresh"])
         passes_gate = passes_depth and passes_5m_vol and passes_freshness
