@@ -392,7 +392,7 @@ def measure_standard_depth(
     last_payload: dict[str, Any] = {}
     resp_local_ms = int(time.time() * 1000)
 
-    for lim in (50, 500):
+    for lim in (50, 500, 1000):
         used_limit = lim
         d = get_json("/fapi/v1/depth", {"symbol": symbol, "limit": lim}, cfg=cfg)
         resp_local_ms = int(time.time() * 1000)
