@@ -1,0 +1,43 @@
+name: Auto Unzip Uploaded Archives
+
+on:
+  push:
+    paths:
+      - '*.zip'
+
+permissions:
+  contents: write
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - name: Extract zip and clean up
+        run: |
+          shopt -s nullglob dotglob
+          for z in *.zip; do
+            tmp_dir="$(mktemp -d)"
+            unzip -o "$z" -d "$tmp_dir"
+            entries=("$tmp_dir"/*)
+            # Zip дотор ганцхан үндсэн хавтас байвал шууд root руу гаргана
+            if [ ${#entries[@]} -eq 1 ] && [ -d "${entries[0]}" ]; then
+              cp -a "${entries[0]}/." .
+            else
+              cp -a "$tmp_dir/." .
+            fi
+            rm -rf "$tmp_dir" "$z"
+          done
+
+      - name: Commit extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: auto-unzip uploaded archive [skip ci]"
+            git push
+          fi
