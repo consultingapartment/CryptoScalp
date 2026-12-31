@@ -1,0 +1,42 @@
+name: 04 - 10:05 UB Collector & Evaluator
+
+on:
+  schedule:
+    - cron: "5 2 * * *"    # 02:05 UTC = 10:05 UTC+8 (Ulaanbaatar)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trading-data-write
+  cancel-in-progress: false
+
+jobs:
+  collect-1005:
+    runs-on: ubuntu-latest
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      TELEGRAM_THREAD_ID: ${{ secrets.TELEGRAM_THREAD_ID }}
+      BINANCE_PROXY_URL: ${{ secrets.BINANCE_PROXY_URL }}
+      BINANCE_BASE_URL: ${{ secrets.BINANCE_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: pip install -r requirements.txt
+      - name: Run 10:05 Collector & Paper Trade Evaluator
+        run: python collect_1005.py
+      - name: Commit Daily Data & Evaluation Reports
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/klines data/klines_1m data/funding data/reports data/signals || true
+          if ! git diff --cached --quiet; then
+            git commit -m "data: 10:05 daily collection & eval [skip ci]"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

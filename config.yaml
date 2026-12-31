@@ -1,0 +1,123 @@
+# ======================================================================
+# Trading_Research_v3.2.4 — Configuration
+# All trading-session timestamps aligned to Asia/Ulaanbaatar (UTC+8)
+# Official Binance USD-M Futures IP Weights:
+#   - /fapi/v1/klines: [1,100) -> 1 | [100,500) -> 2 | [500,1000] -> 5 | >1000 -> 10
+#   - /fapi/v1/depth:  5-50 -> 2 | 100 -> 5 | 500 -> 10 | 1000 -> 20
+#   - /fapi/v1/rpiDepth: limit=1000 -> 20
+# ======================================================================
+
+api:
+  base_url: "https://fapi.binance.com"
+  timeout_sec: 15
+  retries: 3
+  request_pause_sec: 0.06
+  enable_rpi_depth: true               # /fapi/v1/rpiDepth (limit=1000, weight=20)
+  rpi_scope: "final_snapshot"          # "final_snapshot" (<=10) | "primary_only" (<=3) | "disabled"
+  rpi_in_live_gate: false
+  max_book_age_ms: 2000                # Rejects stale bookTicker / depth older than 2000ms
+
+scanner_0600:
+  min_quote_volume_24h_usdt: 50000000  # $50M
+  max_spread_pct: 0.05                 # <= 0.05%
+
+  pool_top_24h_range: 25
+  pool_top_1h_rv: 15
+  max_union_size: 40
+
+  planned_position_usdt: 10000.0
+  min_depth_to_pos_ratio: 5.0          # >= $50k each side within ±0.10% (standard /depth only)
+  depth_band_pct: 0.10
+  min_median_5m_vol_usdt: 200000.0
+
+  max_snapshot_coins: 10
+  primary_candidates: 3
+  primary_range_pos_min: 25.0
+  primary_range_pos_max: 90.0
+  primary_max_abs_funding_pct: 0.25
+
+  score_weights:
+    rv_1h_cc: 0.40
+    max_bar_range_15m: 0.25
+    abs_net_15m_move: 0.15
+    range_24h: 0.20
+
+signal_generator:
+  session_start_ub: "07:00"
+  session_end_ub: "09:45"
+  max_signals_per_coin_per_day: 2      # Atomically enforced inside SQLite BEGIN IMMEDIATE transaction
+  max_signal_retries: 0
+  execution_modes: ["MAKER", "TAKER"]
+  default_tp_pct: 0.70
+  default_sl_pct: 0.45
+  default_hold_min: 10
+  default_fill_timeout_min: 5
+
+  post_0800_pre_funding_drift_fade:
+    enabled: true
+    fade_window_start_ub: "08:00"      # Tolerates GitHub Actions cron delay (08:00..08:15)
+    fade_window_end_ub: "08:15"        # Strictly reads 07:30..07:55 closed bars + SQLite dedup
+    min_pre30_abs_pct: 0.40
+    max_pre30_abs_pct: 1.50
+
+  impulse_momentum:
+    enabled: true
+    min_bar_log_ret_pct: 0.75
+    min_vol_ratio: 1.8
+    long_min_taker_buy_pct: 58.0
+    short_max_taker_buy_pct: 42.0
+
+  zscore_reversion:
+    enabled: false
+    lookback_bars: 12
+    z_threshold: 2.2
+
+pre_entry_gate:
+  max_spread_pct: 0.05
+  max_book_age_ms: 2000
+  planned_position_usdt: 10000.0
+  min_depth_to_pos_ratio: 5.0
+  depth_band_pct: 0.10
+  funding_buffer_min: 1
+  default_hold_min: 10
+  default_fill_timeout_min: 5
+
+collector_1005:
+  window_start_ub: "07:00:00"
+  window_end_ub: "10:00:00"            # Strictly half-open [07:00:00, 10:00:00)
+  expected_5m_bars: 36                 # limit=50  -> IP weight=1
+  expected_1m_bars: 180                # limit=180 -> IP weight=2
+  min_data_coverage_pct: 95.0
+  fetch_1m_klines: true
+  funding_lookback_hours: 48
+
+evaluator:
+  leverages: [3, 5, 10, 15]
+  fixed_margin_usdt: 1000.0
+  fixed_notional_usdt: 10000.0
+  roi_basis: "both"
+  maker_fee_pct: 0.02
+  taker_fee_pct: 0.05
+  taker_entry_slippage_pct: 0.05
+  market_exit_slippage_pct: 0.05
+  sl_overshoot_slip_factor: 0.25
+  tp_is_maker_limit: true
+  require_exact_session_window: true   # 1m exact 180/180 -> else 5m exact 36/36 -> else INCOMPLETE_KLINE_DATA
+  maker_fill_model: "ohlc_volume_proxy"
+  maker_timeout_policy: "strict_within_deadline"  # "strict_within_deadline" (close <= deadline) | "flag_straddling_bar"
+  maker_volume_participation_cap: 0.05
+  min_maker_fill_ratio: 0.0
+  maker_participation_sensitivity: [0.01, 0.02, 0.05]
+  tp_fill_participation_cap: 0.05
+  allow_touch_partial_fill: true
+  touch_partial_fill_ratio: 0.25
+  touch_fill_sensitivity: [0.0, 0.25, 0.50]
+  funding_boundary_policy: "conservative"
+  max_taker_bar_offset_ms: 0           # STRICT 0ms: ANY Taker entry >0ms after bar open flags AMBIGUOUS_FILL_BAR
+  conservative_sl_first: true
+
+telegram:
+  enabled: true                        # Requires TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID env vars
+  timeout_sec: 15
+  notify_on_no_trade_signals: true     # Send NO_TRADE gate blocks too (useful for paper audit)
+  notify_on_empty_snapshot: true

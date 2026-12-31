@@ -1,0 +1,60 @@
+name: 01 - Unit Tests & Live Binance Smoke Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      symbol:
+        description: "Futures symbol to test"
+        default: "BTCUSDT"
+        required: true
+      notify_telegram:
+        description: "Send smoke test result to Telegram"
+        type: boolean
+        default: true
+  push:
+    branches: [ main, master ]
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: pip install -r requirements.txt
+      - name: Run Offline Unit & API Contract Tests
+        run: python -m unittest discover -s tests/unit -p "test_*.py" -v
+
+  live-binance-smoke:
+    needs: unit-tests
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      TELEGRAM_THREAD_ID: ${{ secrets.TELEGRAM_THREAD_ID }}
+      BINANCE_PROXY_URL: ${{ secrets.BINANCE_PROXY_URL }}
+      BINANCE_BASE_URL: ${{ secrets.BINANCE_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: pip install -r requirements.txt
+      - name: Run Live Binance Smoke Check (checks HTTP 451 / API / clock offset / Telegram)
+        run: |
+          FLAGS="--symbol ${{ github.event.inputs.symbol }}"
+          if [ "${{ github.event.inputs.notify_telegram }}" = "true" ]; then
+            FLAGS="$FLAGS --notify-telegram"
+          fi
+          python tests/live_smoke_check.py $FLAGS
+      - name: Upload Live Smoke Log Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-smoke-log
+          path: logs/live_smoke_*.log
+          if-no-files-found: ignore

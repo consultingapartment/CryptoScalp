@@ -1,0 +1,43 @@
+name: 03 - 07:00-09:45 UB Signal Generator
+
+on:
+  schedule:
+    - cron: "*/5 23 * * *"   # 23:00-23:55 UTC = 07:00-07:55 UTC+8
+    - cron: "*/5 0,1 * * *"  # 00:00-01:55 UTC = 08:00-09:55 UTC+8
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trading-data-write
+  cancel-in-progress: false
+
+jobs:
+  signal-cycle:
+    runs-on: ubuntu-latest
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      TELEGRAM_THREAD_ID: ${{ secrets.TELEGRAM_THREAD_ID }}
+      BINANCE_PROXY_URL: ${{ secrets.BINANCE_PROXY_URL }}
+      BINANCE_BASE_URL: ${{ secrets.BINANCE_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: pip install -r requirements.txt
+      - name: Run 5m Signal Cycle
+        run: python signal_generator.py
+      - name: Commit Signals & SQLite Store
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/signals || true
+          if ! git diff --cached --quiet; then
+            git commit -m "data: paper signals update [skip ci]"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

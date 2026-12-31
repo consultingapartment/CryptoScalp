@@ -1,0 +1,79 @@
+Python: 3.10.16 (main, Apr  8 2025, 01:38:46) [GCC 12.2.0]
+Platform: Linux-4.19.0-gvisor-x86_64-with-glibc2.36
+Packages: numpy=1.26.3, pandas=2.0.0, requests=2.34.2
+
+=== COMMAND ===
+python -m unittest discover -s tests/unit -p 'test_*.py' -v
+
+=== STDOUT ===
+
+=== STDERR ===
+OpenBLAS WARNING - could not determine the L2 cache size on this system, assuming 256k
+test_maker_fill_bar_sl_only_sets_ambiguous_fill_bar_true (test_ambiguous_sl_flag.TestAmbiguousFillBarSlFlag) ... ok
+test_mid_bar_taker_sl_only_sets_ambiguous_fill_bar_true (test_ambiguous_sl_flag.TestAmbiguousFillBarSlFlag) ... ok
+test_collector_uses_optimal_kline_limits_and_weights (test_api_weights_contract.TestBinanceApiWeightContracts) ... ok
+test_depth_and_rpi_weight_contracts (test_api_weights_contract.TestBinanceApiWeightContracts) ... ok
+test_official_klines_weight_tiers (test_api_weights_contract.TestBinanceApiWeightContracts) ... ok
+test_8_concurrent_os_processes_cannot_exceed_max_signals_per_coin_per_day (test_concurrent_daily_cap.TestConcurrentDailyCoinSignalCap) ... ok
+test_8_concurrent_threads_cannot_exceed_max_signals_per_coin_per_day (test_concurrent_daily_cap.TestConcurrentDailyCoinSignalCap) ... ok
+test_atomic_file_fallback_backend_works_without_fcntl_or_msvcrt (test_cross_platform_lock.TestCrossPlatformWindowsAndLinuxLocks) ... ok
+test_posix_fcntl_backend_acquires_and_releases (test_cross_platform_lock.TestCrossPlatformWindowsAndLinuxLocks) ... ok
+test_windows_msvcrt_backend_initializes_1byte_and_retries_lock (test_cross_platform_lock.TestCrossPlatformWindowsAndLinuxLocks)
+Simulates native Windows Python where fcntl is None and msvcrt.locking is used. ... ok
+test_windows_os_replace_transient_permission_error_retries_and_succeeds (test_cross_platform_lock.TestCrossPlatformWindowsAndLinuxLocks) ... ok
+test_duplicate_timestamp_37_rows_rejected_not_silently_dropped (test_empty_exports.TestExactSessionWindowDuplicatesAndEmptyExports) ... ok
+test_empty_snapshot_collector_writes_all_non_zero_header_csvs (test_empty_exports.TestExactSessionWindowDuplicatesAndEmptyExports) ... [INFO] Telegram skipped: TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not set.
+ok
+test_exact_session_window_rejects_shifted_missing_or_extra_bars (test_empty_exports.TestExactSessionWindowDuplicatesAndEmptyExports) ... ok
+test_partial_rv_never_computes_return_across_gap (test_empty_exports.TestExactSessionWindowDuplicatesAndEmptyExports) ... ok
+test_exact_usd_funding_cashflow_with_mark_price (test_funding.TestFundingLogic) ... ok
+test_funding_gate_uses_hold_plus_buffer (test_funding.TestFundingLogic) ... ok
+test_half_open_funding_window (test_funding.TestFundingLogic) ... ok
+test_confirmed_interior_vs_boundary_ambiguous (test_funding_boundary.TestFundingBoundaryAmbiguity) ... ok
+test_fr_0800_interval_binds_to_0800_not_later_1000_switch (test_funding_interval_report.TestFundingIntervalBindingTo0800) ... ok
+test_50pct_partial_tp_before_settlement_applies_funding_only_to_remaining_50pct (test_funding_remaining_qty.TestFundingRemainingQuantityAfterPartialTp) ... ok
+test_settlement_inside_partial_tp_bar_is_flagged_boundary_ambiguous (test_funding_remaining_qty.TestFundingRemainingQuantityAfterPartialTp) ... ok
+test_0800_fade_triggers_cleanly_even_with_7min_github_cron_delay (test_github_cron_and_proxy.TestGitHubCronResilienceAndProxy) ... ok
+test_binance_proxy_and_base_url_env_passthrough (test_github_cron_and_proxy.TestGitHubCronResilienceAndProxy) ... ok
+test_http_451_geo_block_fails_fast_without_retrying (test_github_cron_and_proxy.TestGitHubCronResilienceAndProxy) ... ok
+test_12_of_180_1m_falls_back_to_complete_36_of_36_5m (test_kline_fallback.TestIncomplete1mFallbackTo5m) ... ok
+test_both_1m_and_5m_incomplete_returns_incomplete_kline_data (test_kline_fallback.TestIncomplete1mFallbackTo5m) ... ok
+test_report_data_status_reflects_incomplete_1m_even_when_5m_complete (test_kline_fallback.TestIncomplete1mFallbackTo5m) ... ok
+test_pre_fill_entry_bar_low_not_counted_as_confirmed_mae (test_mae_entry_bar.TestMaeConfirmedVsAmbiguousEntryBar) ... ok
+test_maker_taker_prices_and_fill_modes (test_maker_fill.TestMakerFillProxy) ... ok
+test_maker_fill_bar_high_cannot_fabricate_tp_win (test_maker_fill_bar.TestMakerFillBarAndMidBarTiming) ... ok
+test_mid_bar_maker_signal_tracks_wait_and_lower_upper_fill_bounds (test_maker_fill_bar.TestMakerFillBarAndMidBarTiming) ... ok
+test_mid_bar_signal_never_fills_past_real_elapsed_timeout (test_maker_timeout.TestRealElapsedMakerFillTimeout) ... ok
+test_3x_to_15x_distinct_fill_ratios_and_allocated_vs_deployed_roi (test_partial_fill_leverage.TestIndependentFixedMarginAndDualRoi) ... ok
+test_fn_10k_unfilled_does_not_abort_fm_3k_5k_fills (test_partial_fill_leverage.TestIndependentFixedMarginAndDualRoi) ... ok
+test_out_of_window_bars_0655_and_1000_excluded_from_partial_rv (test_partial_rv_session_filter.TestPartialRvSessionWindowFilter) ... ok
+test_sensitivity_columns_1p_2p_5p_and_touch_sensitivity (test_pnl.TestPnlAndSensitivity) ... ok
+test_clock_offset_separates_5000ms_wall_clock_skew_from_transit_latency (test_quote_execution_timestamp.TestQuoteLatencyClockOffsetAndExecutionTimestamp) ... ok
+test_taker_execution_timestamp_matches_book_quote_not_delayed_server_time (test_quote_execution_timestamp.TestQuoteLatencyClockOffsetAndExecutionTimestamp) ... ok
+test_rpi_calls_exact_limit_1000_and_parses_band (test_rpi_api.TestRpiApiContract) ... ok
+test_rpi_error_logged_not_silently_dropped (test_rpi_api.TestRpiApiContract) ... [WARNING] RPI depth fetch failed for BTCUSDT: HTTP 400 Invalid limit
+ok
+test_exact_12_returns_cc_and_oc_from_13_contiguous_bars (test_rv.TestRealizedVolatilityAndContinuity) ... ok
+test_missing_bar_gap_rejected (test_rv.TestRealizedVolatilityAndContinuity) ... ok
+test_union_and_renamed_15m_features (test_rv.TestRealizedVolatilityAndContinuity) ... ok
+test_concurrent_workers_produce_zero_duplicates (test_signal_dedup.TestAtomicSqliteSignalDeduplication) ... ok
+test_get_json_preserves_http_429_and_418_error_details_on_final_retry (test_snapshot_pit.TestOrderBookFreshnessAndRetryErrors) ... [WARNING] HTTP 429 Rate Limit on /fapi/v1/time (Retry-After=1, attempt 1/2).
+[WARNING] HTTP 429 Rate Limit on /fapi/v1/time (Retry-After=1, attempt 2/2).
+ok
+test_live_gate_rejects_missing_book_time_and_future_skew (test_snapshot_pit.TestOrderBookFreshnessAndRetryErrors) ... ok
+test_missing_future_stale_and_fresh_timestamps (test_snapshot_pit.TestOrderBookFreshnessAndRetryErrors) ... ok
+test_crash_after_sqlite_commit_recovers_full_signals_into_csv_and_evaluator (test_sqlite_crash_recovery.TestSqliteCrashRecovery) ... ok
+test_1ms_4999ms_5001ms_all_flagged_ambiguous_on_same_bar_tp (test_taker_timing.TestStrictTakerIntrabarProtection) ... ok
+test_exact_0ms_allows_clean_same_bar_tp (test_taker_timing.TestStrictTakerIntrabarProtection) ... ok
+test_formatters_escape_html_and_group_maker_taker_events (test_telegram_notifier.TestTelegramNotifier) ... ok
+test_retries_on_telegram_429_rate_limit (test_telegram_notifier.TestTelegramNotifier) ... ok
+test_sends_and_chunks_long_messages_with_html_escaping (test_telegram_notifier.TestTelegramNotifier) ... ok
+test_skips_gracefully_when_env_vars_missing (test_telegram_notifier.TestTelegramNotifier) ... [INFO] Telegram skipped: TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not set.
+ok
+test_sl_gap_and_overshoot (test_tp_sl.TestTpMakerProxyAndSlGap) ... ok
+test_tp_touch_only_partial_fill_then_timeout (test_tp_sl.TestTpMakerProxyAndSlGap) ... ok
+
+----------------------------------------------------------------------
+Ran 57 tests in 9.058s
+
+OK
