@@ -15,12 +15,14 @@ from common import (
     measure_rpi_depth,
     evaluate_timestamp_freshness,
     measure_standard_depth,
+    require_bool,
     write_csv_with_headers,
 )
+from ma_context import validate_closed_klines
 from telegram_notifier import notify_0600_snapshot, notify_error
 
 # ======================================================================
-# MODULE 1 (06:00 UTC+8): POINT-IN-TIME SCANNER (v3.1)
+# MODULE 1 (06:00 UTC+8): POINT-IN-TIME SCANNER (v3.2.6 Stable)
 # Audit fixes:
 #  1) Bar continuity check (exact 300,000ms spacing across all 13 bars)
 #  2) Exact 60m dual RV: 12 CC returns + 12 OC returns
@@ -32,18 +34,33 @@ from telegram_notifier import notify_0600_snapshot, notify_error
 # ======================================================================
 
 
-def compute_dual_realized_vol(closed_bars: list[list[Any]]) -> dict[str, Any]:
+def compute_dual_realized_vol(
+    closed_bars: list[list[Any]],
+    server_ms: int | None = None,
+) -> dict[str, Any]:
     """
-    Requires >=13 strictly closed, CONTIGUOUS 5m bars (exact 300,000ms step).
+    Requires >=13 strictly closed, CONTIGUOUS, PIT-validated 5m bars (exact 300,000ms step).
+    - Validates open_time alignment, exact close_time, OHLC consistency, volume & non-NaN values
+      via ma_context.validate_closed_klines().
     - Close-Close RV uses 13 closes -> 12 returns (exact 60m)
     - Open-Close RV uses ONLY last 12 bars -> 12 returns (exact 60m)
     """
-    if len(closed_bars) < 13:
+    if not closed_bars or len(closed_bars) < 13:
         return {}
 
     bars_13 = closed_bars[-13:]
-    times = [int(k[0]) for k in bars_13]
-    if any(times[i] - times[i - 1] != 300_000 for i in range(1, len(times))):
+    try:
+        validate_closed_klines(
+            bars_13,
+            server_ms=server_ms,
+            tf_label="scan_0600:5m",
+            allow_empty=False,
+            expected_interval_ms=300_000,
+            enforce_continuity=True,
+            min_fields=8,
+            validate_volume=True,
+        )
+    except ValueError:
         return {}
 
     bars_12 = bars_13[1:]  # Exact last 12 closed bars = 60 minutes
@@ -80,6 +97,27 @@ def compute_dual_realized_vol(closed_bars: list[list[Any]]) -> dict[str, Any]:
         "median_5m_vol_usdt": round(float(np.median(qvols_12)), 2),
         "last_15m_avg_vol_usdt": round(float(np.mean(qvols_12[-3:])), 2),
     }
+
+
+def evaluate_scanner_depth_gate(
+    std_d: dict[str, Any],
+    min_depth_req: float,
+    require_full_band: bool = False,
+) -> bool:
+    """
+    Evaluate 06:00 order-book depth gate.
+    - When require_full_band=True: requires BOTH std_depth_band_fully_covered and depth >= min_depth_req.
+    - When require_full_band=False (default, matches pre_entry_gate.py): passes if depth >= min_depth_req
+      even when 1,000 levels on a deep book (e.g. BTC/ETH) fill inside a narrower band than ±0.10%.
+    """
+    req_full = require_bool("scanner_0600.require_depth_band_fully_covered", require_full_band)
+    min_side = float(std_d.get("std_min_side_depth_usdt", 0.0))
+    covered = bool(std_d.get("std_depth_band_fully_covered", False))
+    if not np.isfinite(min_side) or min_side < min_depth_req:
+        return False
+    if req_full and not covered:
+        return False
+    return True
 
 
 def build_range_rv_union(
@@ -204,8 +242,8 @@ def run_0600_scanner() -> pd.DataFrame:
     all_with_rv: list[dict[str, Any]] = []
     for row in stage1_rows:
         raw_k = get_json("/fapi/v1/klines", {"symbol": row["symbol"], "interval": "5m", "limit": 15}, cfg=cfg)
-        closed = [k for k in raw_k if int(k[6]) < stage1_server_ms]
-        act = compute_dual_realized_vol(closed)
+        closed = [k for k in raw_k if isinstance(k, (list, tuple)) and len(k) >= 8 and int(k[6]) < stage1_server_ms]
+        act = compute_dual_realized_vol(closed, server_ms=stage1_server_ms)
         if not act:
             continue
         all_with_rv.append({**row, **act})
@@ -220,6 +258,7 @@ def run_0600_scanner() -> pd.DataFrame:
     print(f"Stage 2B Union (<= {sc['max_union_size']}): {len(union_candidates)} койн -> Standard /depth шалгаж байна...")
 
     min_depth_req = sc["planned_position_usdt"] * sc["min_depth_to_pos_ratio"]
+    require_full_band = require_bool("scanner_0600.require_depth_band_fully_covered", sc.get("require_depth_band_fully_covered", False))
     enriched: list[dict[str, Any]] = []
     for row in union_candidates:
         std_d = measure_standard_depth(
@@ -234,7 +273,7 @@ def run_0600_scanner() -> pd.DataFrame:
         std_d["depth_clock_skew_ms"] = d_fresh["clock_skew_ms"]
         std_d["depth_freshness_status"] = d_fresh["freshness_status"]
         std_d["depth_is_fresh"] = d_fresh["is_fresh"]
-        passes_depth = bool(std_d["std_min_side_depth_usdt"] >= min_depth_req)
+        passes_depth = evaluate_scanner_depth_gate(std_d, min_depth_req, require_full_band=require_full_band)
         passes_5m_vol = row["median_5m_vol_usdt"] >= sc["min_median_5m_vol_usdt"]
         passes_freshness = bool(std_d["depth_is_fresh"] and row["book_is_fresh"])
         passes_gate = passes_depth and passes_5m_vol and passes_freshness
@@ -301,8 +340,9 @@ def run_0600_scanner() -> pd.DataFrame:
     rpi_scope = api_cfg.get("rpi_scope", "final_snapshot")
     rpi_rows = []
     for _, trow in df_tradable.iterrows():
+        enable_rpi = require_bool("api.enable_rpi_depth", api_cfg.get("enable_rpi_depth", True))
         should_query_rpi = (
-            api_cfg.get("enable_rpi_depth", True)
+            enable_rpi
             and (
                 rpi_scope == "final_snapshot"
                 or (rpi_scope == "primary_only" and bool(trow["is_top_candidate"]))

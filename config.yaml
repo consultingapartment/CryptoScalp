@@ -1,5 +1,5 @@
 # ======================================================================
-# Trading_Research_v3.2.4 — Configuration
+# Trading_Research_v3.2.6 Stable — Configuration
 # All trading-session timestamps aligned to Asia/Ulaanbaatar (UTC+8)
 # Official Binance USD-M Futures IP Weights:
 #   - /fapi/v1/klines: [1,100) -> 1 | [100,500) -> 2 | [500,1000] -> 5 | >1000 -> 10
@@ -28,6 +28,7 @@ scanner_0600:
   planned_position_usdt: 10000.0
   min_depth_to_pos_ratio: 5.0          # >= $50k each side within ±0.10% (standard /depth only)
   depth_band_pct: 0.10
+  require_depth_band_fully_covered: false  # false = allow thick books already >= $50k inside band (matches pre_entry_gate)
   min_median_5m_vol_usdt: 200000.0
 
   max_snapshot_coins: 10
@@ -43,157 +44,87 @@ scanner_0600:
     range_24h: 0.20
 
 signal_generator:
-  session_start_ub: 07:00
-Copy path
-session_end_ub: 09:45
-Copy path
-max_signals_per_coin_per_day: 3
-Copy path
-execution_modes:
-Copy path
-0: MAKER
-Copy path
-1: TAKER
-Copy path
-cumulative_summary_filename: cumulative_strategy_summary.csv
-Copy path
-fetch_btc_1h_regime: true
-Copy path
-market_regime_use_primary_only: true
-Copy path
-ema_warmup_multiplier: 2
-Copy path
-default_tp_pct: 1
-Copy path
-default_sl_pct: 0.65
-Copy path
-default_hold_min: 20
-Copy path
-default_fill_timeout_min: 5
-Copy path
-ma_context:
-Copy path
-enabled: true
-Copy path
-hard_filter: false
-Copy path
-hard_filter_setups:1 item
-Copy path
-block_fade_against_strong_trend: true
-Copy path
-fail_closed_on_ma_unavailable: true
-Copy path
-require_htf_1h_4h: false
-Copy path
-enforce_interval_continuity: true
-Copy path
-ma_type: SMA
-Copy path
-periods_5m:3 items
-Copy path
-periods_15m:2 items
-Copy path
-require_stacked: false
-Copy path
-trade_plan:
-Copy path
-use_structural_sl: true
-Copy path
-swing_lookback_bars: 5
-Copy path
-sl_buffer_pct: 0.05
-Copy path
-min_sl_pct: 0.45
-Copy path
-max_sl_pct: 1.1
-Copy path
-rr_ratio: 1.5
-Copy path
-stretch_warn_rv_mult: 1.35
-Copy path
-stretch_warn_abs_pct: 1.8
-Copy path
-post_0800_pre_funding_drift_fade:
-Copy path
-enabled: true
-Copy path
-fade_window_start_ub: 08:00
-Copy path
-fade_window_end_ub: 08:15
-Copy path
-min_pre30_abs_pct: 0.4
-Copy path
-max_pre30_abs_pct: 1.5
-Copy path
-use_structural_sl: false
-Copy path
-tp_pct: 0.7
-Copy path
-sl_pct: 0.5
-Copy path
-hold_min: 15
-Copy path
-ma_pullback_rejection:
-Copy path
-enabled: true
-Copy path
-start_ub: 07:05
-Copy path
-ma_type: SMA
-Copy path
-periods:3 items
-Copy path
-pullback_lookback_bars: 3
-Copy path
-touch_tolerance_pct: 0.08
-Copy path
-ma_slow_buffer_pct: 0.3
-Copy path
-min_bar_log_ret_pct: 0.22
-Copy path
-max_bar_log_ret_pct: 1.2
-Copy path
-min_vol_ratio: 1.1
-Copy path
-long_min_taker_buy_pct: 52
-Copy path
-short_max_taker_buy_pct: 48
-Copy path
-max_adverse_wick_ratio: 0.35
-Copy path
-bb_period: 20
-Copy path
-bb_climax_std: 2.3
-Copy path
-impulse_momentum:
-Copy path
-enabled: true
-Copy path
-start_ub: 07:05
-Copy path
-min_bar_log_ret_pct: 0.55
-Copy path
-max_bar_log_ret_pct: 1.8
-Copy path
-min_vol_ratio: 1.7
-Copy path
-long_min_taker_buy_pct: 58
-Copy path
-short_max_taker_buy_pct: 42
-Copy path
-max_adverse_wick_ratio: 0.35
-Copy path
-bb_period: 20
-Copy path
-bb_climax_std: 2.3
-Copy path
-zscore_reversion:
-Copy path
-enabled: false
-Copy path
-lookback_bars: 12
-Copy path
-z_threshold: 2.2
+  session_start_ub: "07:00"
+  session_end_ub: "09:45"
+  max_signals_per_coin_per_day: 3
+  execution_modes: ["MAKER", "TAKER"]
+  cumulative_summary_filename: "cumulative_strategy_summary.csv"
+  fetch_btc_1h_regime: true
+  market_regime_use_primary_only: true
+  ema_warmup_multiplier: 2.0
+  default_tp_pct: 1.00
+  default_sl_pct: 0.65
+  default_hold_min: 20
+  default_fill_timeout_min: 5
+
+  ma_context:
+    enabled: true
+    hard_filter: false
+    hard_filter_setups: ["INTRADAY_IMPULSE_MOMENTUM"]
+    block_fade_against_strong_trend: true
+    fail_closed_on_ma_unavailable: true
+    require_htf_1h_4h: false
+    enforce_interval_continuity: true
+    ma_type: "SMA"
+    periods_5m: [9, 29, 99]
+    periods_15m: [9, 29]
+    require_stacked: false
+
+  trade_plan:
+    use_structural_sl: true
+    swing_lookback_bars: 5
+    sl_buffer_pct: 0.05
+    min_sl_pct: 0.45
+    max_sl_pct: 1.10
+    rr_ratio: 1.50
+    stretch_warn_rv_mult: 1.35
+    stretch_warn_abs_pct: 1.80
+
+  post_0800_pre_funding_drift_fade:
+    enabled: true
+    fade_window_start_ub: "08:00"
+    fade_window_end_ub: "08:15"
+    min_pre30_abs_pct: 0.40
+    max_pre30_abs_pct: 1.50
+    use_structural_sl: false
+    tp_pct: 0.70
+    sl_pct: 0.50
+    hold_min: 15
+
+  ma_pullback_rejection:
+    enabled: true
+    start_ub: "07:05"
+    ma_type: "SMA"
+    periods: [9, 29, 99]
+    pullback_lookback_bars: 3
+    touch_tolerance_pct: 0.08
+    ma_slow_buffer_pct: 0.30
+    min_bar_log_ret_pct: 0.22
+    max_bar_log_ret_pct: 1.20
+    min_vol_ratio: 1.10
+    long_min_taker_buy_pct: 52.0
+    short_max_taker_buy_pct: 48.0
+    max_adverse_wick_ratio: 0.35
+    bb_period: 20
+    bb_climax_std: 2.3
+
+  impulse_momentum:
+    enabled: true
+    start_ub: "07:05"
+    min_bar_log_ret_pct: 0.55
+    max_bar_log_ret_pct: 1.80
+    min_vol_ratio: 1.7
+    long_min_taker_buy_pct: 58.0
+    short_max_taker_buy_pct: 42.0
+    max_adverse_wick_ratio: 0.35
+    bb_period: 20
+    bb_climax_std: 2.3
+
+  zscore_reversion:
+    enabled: false
+    lookback_bars: 12
+    z_threshold: 2.2
+
 pre_entry_gate:
   max_spread_pct: 0.05
   max_book_age_ms: 2000
@@ -240,13 +171,8 @@ evaluator:
 
 telegram:
   enabled: true
-Copy path
-timeout_sec: 15
-Copy path
-notify_on_empty_snapshot: true
-Copy path
-notify_on_no_trade_signals: false
-Copy path
-risk_usd_per_trade: 10
-Copy path
-display_leverage: 10
+  timeout_sec: 15
+  notify_on_empty_snapshot: true
+  notify_on_no_trade_signals: false
+  risk_usd_per_trade: 10.0
+  display_leverage: 10

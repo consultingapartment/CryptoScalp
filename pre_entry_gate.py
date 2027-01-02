@@ -22,10 +22,11 @@ from common import (
     load_config,
     measure_rpi_depth,
     measure_standard_depth,
+    require_bool,
 )
 
 # ======================================================================
-# MODULE 3 (07:00-10:00 UTC+8): LIVE PRE-ENTRY GATE & ACID SIGNAL STORE (v3.2.3)
+# MODULE 3 (07:00-10:00 UTC+8): LIVE PRE-ENTRY GATE & ACID SIGNAL STORE (v3.2.6 Stable)
 # Fixes vs v3.2.2:
 #  1) Windows native & Linux/WSL compatibility:
 #     - SQLite persistence relies natively on BEGIN IMMEDIATE + busy_timeout
@@ -207,8 +208,9 @@ def _atomic_replace_with_retry(src_tmp: str, dst_path: Path, retries: int = 8) -
 
 def export_signals_csv_from_sqlite(
     date_str: str,
-    base_dir: Path = PROJECT_ROOT,
+    base_dir: Path | None = None,
 ) -> Path:
+    base_dir = base_dir if base_dir is not None else PROJECT_ROOT
     """
     Crash-recovery & cross-process serialized CSV exporter:
     Uses CrossPlatformFileLock (fcntl on POSIX, msvcrt on Windows, atomic O_EXCL fallback)
@@ -264,6 +266,7 @@ def check_live_entry_gate(
     strategy_signal_time_ms: int | None = None,
     cfg: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    allow_funding_cross = require_bool("allow_funding_cross", allow_funding_cross)
     cfg = cfg or load_config()
     gc = cfg["pre_entry_gate"]
     api_cfg = cfg["api"]
@@ -321,7 +324,9 @@ def check_live_entry_gate(
         std_d["depth_freshness_status"] = depth_fresh["freshness_status"]
         std_d["depth_is_fresh"] = depth_fresh["is_fresh"]
 
-        if api_cfg.get("enable_rpi_depth", False) and api_cfg.get("rpi_in_live_gate", False):
+        enable_rpi = require_bool("api.enable_rpi_depth", api_cfg.get("enable_rpi_depth", False))
+        rpi_live = require_bool("api.rpi_in_live_gate", api_cfg.get("rpi_in_live_gate", False))
+        if enable_rpi and rpi_live:
             rpi_d = measure_rpi_depth(symbol, mid, gc["depth_band_pct"], cfg=cfg)
         else:
             rpi_d = {"rpi_available": False, "rpi_min_side_depth_usdt": None}
@@ -417,8 +422,10 @@ def log_paper_signals_from_gate(
     signal_meta: str = "",
     max_events_per_coin_per_day: int | None = None,
     export_csv: bool = True,
-    base_dir: Path = PROJECT_ROOT,
+    base_dir: Path | None = None,
 ) -> list[dict[str, Any]]:
+    export_csv = require_bool("export_csv", export_csv)
+    base_dir = base_dir if base_dir is not None else PROJECT_ROOT
     sig_dir = ensure_dir(base_dir / "data" / "signals")
     db_path = sig_dir / "signals_store.sqlite"
 
@@ -507,8 +514,10 @@ def log_paper_signal(
     signal_meta: str = "",
     strategy_signal_time_ms: int | None = None,
     max_events_per_coin_per_day: int | None = None,
-    base_dir: Path = PROJECT_ROOT,
+    base_dir: Path | None = None,
 ) -> list[dict[str, Any]]:
+    allow_funding_cross = require_bool("allow_funding_cross", allow_funding_cross)
+    base_dir = base_dir if base_dir is not None else PROJECT_ROOT
     cfg = load_config()
     gc = cfg["pre_entry_gate"]
     hold = hold_min if hold_min is not None else gc["default_hold_min"]

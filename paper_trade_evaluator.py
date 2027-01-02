@@ -13,13 +13,14 @@ from common import (
     UTC8,
     load_config,
     read_csv_safe,
+    require_bool,
     validate_exact_session_window,
     write_csv_with_headers,
 )
 from pre_entry_gate import export_signals_csv_from_sqlite
 
 # ======================================================================
-# MODULE 5: REALISTIC PAPER TRADE EVALUATOR (v3.2.2)
+# MODULE 5: REALISTIC PAPER TRADE EVALUATOR (v3.2.6 Stable)
 # Audit fixes vs v3.2.1:
 #  1) Taker execution timestamp strictly uses `execution_proxy_time_ms`
 #     (bound to `quote_exchange_time_ms`), eliminating quote/time divergence.
@@ -295,14 +296,15 @@ def simulate_position_path(
     ev_cfg: dict[str, Any],
 ) -> dict[str, Any]:
     side_sign = 1.0 if decision == "LONG" else -1.0
-    allow_touch = bool(ev_cfg.get("allow_touch_partial_fill", True))
+    allow_touch = require_bool("evaluator.allow_touch_partial_fill", ev_cfg.get("allow_touch_partial_fill", True))
     touch_ratio = float(ev_cfg.get("touch_partial_fill_ratio", 0.25))
     min_fill_r = float(ev_cfg.get("min_maker_fill_ratio", 0.0))
     timeout_policy = str(ev_cfg.get("maker_timeout_policy", "strict_within_deadline"))
     tp_cap = float(ev_cfg.get("tp_fill_participation_cap", participation_cap))
-    tp_is_maker = bool(ev_cfg.get("tp_is_maker_limit", True))
+    tp_is_maker = require_bool("evaluator.tp_is_maker_limit", ev_cfg.get("tp_is_maker_limit", True))
     overshoot_factor = float(ev_cfg.get("sl_overshoot_slip_factor", 0.25))
     max_taker_offset = int(ev_cfg.get("max_taker_bar_offset_ms", 0))
+    conservative_sl_first = require_bool("evaluator.conservative_sl_first", ev_cfg.get("conservative_sl_first", True))
     bar_ms = bar_minutes * 60_000
     fill_deadline_ms = exec_ref_ms + int(timeout_min) * 60_000
 
@@ -416,7 +418,7 @@ def simulate_position_path(
         mae_confirmed_pct = max(mae_confirmed_pct, bar_adv)
 
         if sl_hit and tp_hit:
-            if ev_cfg.get("conservative_sl_first", True):
+            if conservative_sl_first:
                 sl_px_exec, sl_tag = compute_sl_fill_price(decision, sl_px, op, hi, lo, overshoot_factor)
                 exit_legs.append({"fraction": rem_fraction, "exit_px": sl_px_exec, "leg_type": "SL", "bar_open_ms": b_open_ms, "bar_close_ms": b_close_ms})
                 rem_fraction = 0.0
@@ -567,7 +569,7 @@ def evaluate_single_signal(
 ) -> dict[str, Any]:
     decision = str(sig.get("decision", "NO_TRADE")).upper()
     date_str = str(sig.get("signal_date", ""))
-    require_exact = bool(ev_cfg.get("require_exact_session_window", True))
+    require_exact = require_bool("evaluator.require_exact_session_window", ev_cfg.get("require_exact_session_window", True))
 
     bars_df, bar_minutes, eval_res_label, fallback_note = select_evaluation_bars(
         date_str, sym_klines_5m, sym_klines_1m, require_exact_window=require_exact

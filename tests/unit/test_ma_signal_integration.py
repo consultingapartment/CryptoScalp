@@ -14,8 +14,11 @@ PROJECT_DIR = Path(__file__).resolve().parents[2]
 if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
 
+import collect_1005
 import common
 import ma_context
+import paper_trade_evaluator
+import scan_0600
 import pre_entry_gate
 import signal_generator
 import telegram_notifier
@@ -496,6 +499,7 @@ class TestMaSignalIntegration(unittest.TestCase):
                     "impulse_momentum": {"enabled": True, "start_ub": "07:05", "min_bar_log_ret_pct": 0.55, "min_vol_ratio": 1.5, "long_min_taker_buy_pct": 58.0, "short_max_taker_buy_pct": 42.0, "bb_period": 40, "bb_climax_std": 5.0, "hold_min": 20},
                     "zscore_reversion": {"enabled": False},
                 },
+                "pre_entry_gate": {"default_hold_min": 20, "default_fill_timeout_min": 5},
                 "telegram": {"enabled": True, "notify_on_no_trade_signals": False},
             }
 
@@ -842,6 +846,120 @@ class TestMaSignalIntegration(unittest.TestCase):
             )
         self.assertEqual(st_relaxed, "OK")
         self.assertEqual(len(out_relaxed), 2)
+
+
+    def test_26_repo_config_yaml_loads_and_validates_cleanly(self):
+        cfg = common.load_config()
+        for section in ("api", "scanner_0600", "signal_generator", "pre_entry_gate", "collector_1005", "evaluator", "telegram"):
+            self.assertIn(section, cfg)
+        sg = signal_generator.normalize_and_validate_signal_generator_config(cfg["signal_generator"])
+        self.assertTrue(sg["ma_context"]["enabled"])
+        self.assertTrue(sg["ma_pullback_rejection"]["enabled"])
+        self.assertTrue(sg["impulse_momentum"]["enabled"])
+        self.assertTrue(sg["post_0800_pre_funding_drift_fade"]["enabled"])
+        self.assertEqual(sg["ma_context"]["periods_5m"], [9, 29, 99])
+        self.assertEqual(sg["ma_context"]["periods_15m"], [9, 29])
+        limits = signal_generator.compute_required_kline_limits(sg)
+        self.assertGreaterEqual(limits["5m"], 102)
+        self.assertFalse(
+            telegram_notifier._require_bool("telegram.notify_on_no_trade_signals", cfg["telegram"]["notify_on_no_trade_signals"])
+        )
+
+    def test_27_scanner_depth_band_coverage_policy_and_strict_bool(self):
+        uncovered_deep = {"std_min_side_depth_usdt": 120_000.0, "std_depth_band_fully_covered": False}
+        covered_deep = {"std_min_side_depth_usdt": 120_000.0, "std_depth_band_fully_covered": True}
+        thin_covered = {"std_min_side_depth_usdt": 20_000.0, "std_depth_band_fully_covered": True}
+
+        # Strict coverage mode rejects uncovered book even if depth >= $50k
+        self.assertFalse(scan_0600.evaluate_scanner_depth_gate(uncovered_deep, 50_000.0, require_full_band=True))
+        self.assertTrue(scan_0600.evaluate_scanner_depth_gate(covered_deep, 50_000.0, require_full_band=True))
+        # Default mode (matches pre_entry_gate.py): allows thick inner-band book >= $50k, rejects thin book
+        self.assertTrue(scan_0600.evaluate_scanner_depth_gate(uncovered_deep, 50_000.0, require_full_band=False))
+        self.assertFalse(scan_0600.evaluate_scanner_depth_gate(thin_covered, 50_000.0, require_full_band=False))
+        # Non-bool require_full_band rejected
+        with self.assertRaises(ValueError):
+            scan_0600.evaluate_scanner_depth_gate(covered_deep, 50_000.0, require_full_band="false")
+
+    def test_28_funding_cross_rejects_non_bool_before_api_call(self):
+        for bad_bool in ("false", "true", "0", 1, None):
+            with mock.patch.object(pre_entry_gate, "get_json") as mocked_get:
+                with self.assertRaises(ValueError):
+                    pre_entry_gate.check_live_entry_gate("BTCUSDT", allow_funding_cross=bad_bool)
+                mocked_get.assert_not_called()
+            with mock.patch.object(pre_entry_gate, "check_live_entry_gate") as mocked_gate:
+                with self.assertRaises(ValueError):
+                    pre_entry_gate.log_paper_signal("BTCUSDT", "LONG", allow_funding_cross=bad_bool)
+                mocked_gate.assert_not_called()
+
+    def test_29_evaluator_boolean_config_strict(self):
+        d = "2027-01-03"
+        t0 = int(dt.datetime.fromisoformat(f"{d}T07:00:00+08:00").timestamp() * 1000)
+        rows = []
+        for i in range(36):
+            om = t0 + i * 300_000
+            rows.append({
+                "open_time_utc_ms": om,
+                "close_time_utc_ms": om + 299_999,
+                "open": 100.0,
+                "high": 100.5,
+                "low": 99.5,
+                "close": 100.1,
+                "volume_usdt": 1_000_000.0,
+            })
+        k5 = pd.DataFrame(rows)
+        sig = pd.Series({
+            "signal_id": "EVB1",
+            "signal_date": d,
+            "signal_time_ms": t0,
+            "execution_proxy_time_ms": t0,
+            "symbol": "TESTUSDT",
+            "setup_name": "TEST",
+            "execution_mode": "TAKER",
+            "decision": "LONG",
+            "entry_price": 100.0,
+            "tp_price": 101.0,
+            "sl_price": 99.0,
+            "planned_hold_min": 10,
+            "fill_timeout_min": 5,
+        })
+        base_ev = common.load_config()["evaluator"]
+        for key in ("allow_touch_partial_fill", "tp_is_maker_limit", "require_exact_session_window", "conservative_sl_first"):
+            with self.assertRaises(ValueError):
+                paper_trade_evaluator.evaluate_single_signal(sig, k5, pd.DataFrame(), {**base_ev, key: "false"})
+
+    def test_30_rpi_and_collector_boolean_config_strict(self):
+        with self.assertRaises(ValueError):
+            common.measure_rpi_depth("BTCUSDT", 100.0, cfg={"api": {"enable_rpi_depth": "false"}})
+        srow = pd.Series({"rank": 1, "symbol": "BTCUSDT", "is_top_candidate": True, "funding_interval_h": 8})
+        with self.assertRaises(ValueError):
+            collect_1005.build_symbol_report_row("2027-01-03", srow, [], [], [], {"fetch_1m_klines": "false"})
+
+    def test_31_scanner_rejects_invalid_ohlc_nan_and_misaligned_timestamps(self):
+        t0 = int(dt.datetime.fromisoformat("2027-01-03T06:00:00+08:00").timestamp() * 1000)
+        bars = _mk_bars(100.0, 0.1, 13, t0, 300_000)
+        srv = bars[-1][6] + 1000
+        # Valid bars succeed
+        rv_ok = scan_0600.compute_dual_realized_vol(bars, server_ms=srv)
+        self.assertIn("rv_1h_cc_pct", rv_ok)
+
+        # NaN close -> rejected ({})
+        bad_nan = [list(b) for b in bars]
+        bad_nan[-1][4] = float("nan")
+        self.assertEqual(scan_0600.compute_dual_realized_vol(bad_nan, server_ms=srv), {})
+
+        # Inconsistent OHLC (high < close) -> rejected ({})
+        bad_ohlc = [list(b) for b in bars]
+        bad_ohlc[-1][2] = bad_ohlc[-1][4] - 0.5
+        self.assertEqual(scan_0600.compute_dual_realized_vol(bad_ohlc, server_ms=srv), {})
+
+        # Misaligned open_time -> rejected ({})
+        bad_align = [list(b) for b in bars]
+        bad_align[0][0] += 1000
+        bad_align[0][6] += 1000
+        self.assertEqual(scan_0600.compute_dual_realized_vol(bad_align, server_ms=srv), {})
+
+        # Lookahead bar (close_time >= server_ms) -> rejected ({})
+        self.assertEqual(scan_0600.compute_dual_realized_vol(bars, server_ms=bars[-1][6]), {})
 
 
 if __name__ == "__main__":

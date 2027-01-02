@@ -16,6 +16,7 @@ from common import (
     get_klines_ip_weight,
     load_config,
     read_csv_safe,
+    require_bool,
     validate_exact_session_window,
     write_csv_with_headers,
 )
@@ -23,7 +24,7 @@ from paper_trade_evaluator import evaluate_day
 from telegram_notifier import notify_1005_report, notify_error
 
 # ======================================================================
-# MODULE 4 (10:05 UTC+8): POINT-IN-TIME COLLECTOR + AUTO EVALUATOR (v3.2.2)
+# MODULE 4 (10:05 UTC+8): POINT-IN-TIME COLLECTOR + AUTO EVALUATOR (v3.2.6 Stable)
 # Audit fixes vs v3.2.1:
 #  1) Funding interval in report binds specifically to the 08:00 settlement
 #     (`fr_0800_interval_h`) + all session settlements (`session_settlement_intervals_h`),
@@ -202,7 +203,7 @@ def build_symbol_report_row(
 ) -> dict[str, Any]:
     expected_5m = int(cc_cfg.get("expected_5m_bars", 36))
     expected_1m = int(cc_cfg.get("expected_1m_bars", 180))
-    fetch_1m = bool(cc_cfg.get("fetch_1m_klines", True))
+    fetch_1m = require_bool("collector_1005.fetch_1m_klines", cc_cfg.get("fetch_1m_klines", True))
 
     win_f = [x for x in f_rows if x["in_0700_1000_window"]]
     settled_times = ",".join(x["funding_time_ub"][11:16] for x in win_f) or "none"
@@ -323,7 +324,7 @@ def run_1005_collector(target_date: str | None = None, base_dir: Path = PROJECT_
         return
 
     all_k5, all_k1, all_fund, summary = [], [], [], []
-    fetch_1m = bool(cc.get("fetch_1m_klines", True))
+    fetch_1m = require_bool("collector_1005.fetch_1m_klines", cc.get("fetch_1m_klines", True))
 
     for _, srow in snap.iterrows():
         sym = str(srow["symbol"])

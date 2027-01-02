@@ -17,6 +17,7 @@ try:
 except ImportError:
     msvcrt = None  # type: ignore
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -29,7 +30,7 @@ UTC8 = dt.timezone(dt.timedelta(hours=8))
 PROJECT_ROOT = Path(__file__).resolve().parent
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config.yaml"
 
-logger = logging.getLogger("trading_research_v3_2_4")
+logger = logging.getLogger("trading_research_v3_2_6")
 if not logger.handlers:
     _handler = logging.StreamHandler()
     _handler.setFormatter(logging.Formatter("[%(levelname)s] %(message)s"))
@@ -143,6 +144,13 @@ SUMMARY_BASE_COLUMNS = [
     "avg_estimated_fn_fill_ratio", "win_rate_pct", "avg_net_unlev_pct",
     "sens_timeout_straddle_fill_rate_pct", "sens_timeout_straddle_sum_fn_usdt",
 ]
+
+
+def require_bool(name: str, value: Any) -> bool:
+    """Strictly require a native Python bool or NumPy np.bool_ (rejects 'false', '0', 1, None, etc.)."""
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    raise ValueError(f"{name} must be a boolean, got {value!r}")
 
 
 def _parse_scalar(raw: str) -> Any:
@@ -442,7 +450,7 @@ def measure_rpi_depth(
 ) -> dict[str, Any]:
     """Query Binance /fapi/v1/rpiDepth (limit=1000 only, IP weight=20). Never summed with /depth."""
     cfg = cfg or load_config()
-    if not cfg["api"].get("enable_rpi_depth", True):
+    if not require_bool("api.enable_rpi_depth", cfg["api"].get("enable_rpi_depth", True)):
         return {
             "rpi_available": False, "rpi_limit_used": None,
             "rpi_bid_depth_10bps_usdt": None, "rpi_ask_depth_10bps_usdt": None,
