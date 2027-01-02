@@ -1,0 +1,63 @@
+name: 05 - Periodic Quantitative Review (14/30/45/60d)
+
+on:
+  schedule:
+    # Runs daily at 10:30 UTC+8 (02:30 UTC), right after 10:05 daily eval.
+    # biweekly_review.py enforces independent 14d, 30d, 45d, 60d cadences automatically.
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+    inputs:
+      horizons:
+        description: "Comma-separated horizons in days (e.g. 14,30,45,60)"
+        default: "14,30,45,60"
+        required: true
+      force:
+        description: "Bypass cadence gate and generate review now"
+        type: boolean
+        default: true
+      primary_mode:
+        description: "Primary execution mode for A/B filter analysis"
+        type: choice
+        default: "MAKER"
+        options:
+          - MAKER
+          - TAKER
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trading-data-write
+  cancel-in-progress: false
+
+jobs:
+  periodic-review:
+    runs-on: ubuntu-latest
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      TELEGRAM_THREAD_ID: ${{ secrets.TELEGRAM_THREAD_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: pip install -r requirements.txt
+      - name: Run Multi-Horizon Quantitative Review (Read-Only)
+        run: |
+          FLAGS="--horizons ${{ github.event.inputs.horizons || '14,30,45,60' }} --primary-mode ${{ github.event.inputs.primary_mode || 'MAKER' }}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.force }}" = "true" ]; then
+            FLAGS="$FLAGS --force"
+          fi
+          python biweekly_review.py $FLAGS
+      - name: Commit Periodic Markdown Reports
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/reports/periodic_review_*.md data/reports/biweekly_review_*.md || true
+          if ! git diff --cached --quiet; then
+            git commit -m "report: periodic quantitative review [skip ci]"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
