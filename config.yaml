@@ -43,74 +43,157 @@ scanner_0600:
     range_24h: 0.20
 
 signal_generator:
-  session_start_ub: "07:00"
-  session_end_ub: "09:45"
-  max_signals_per_coin_per_day: 3
-  execution_modes: ["MAKER", "TAKER"]
-  default_tp_pct: 1.00                 # 0.70 -> 1.00 (өндөр савалгаатай үед трендээ гүйцэд авна)
-  default_sl_pct: 0.65                 # 0.45 -> 0.65 (хэвийн 5m сүүлд цохиулахаас хамгаална)
-  default_hold_min: 20                 # 10 -> 20 (07:05-07:38 нээлттэй + 08:00 funding давхцахгүй)
-  default_fill_timeout_min: 5
-
-  # Multi-timeframe MA context: 15m MA(9,29) + 5m MA(9,29,99)
-  ma_context:
-    enabled: true
-    hard_filter: false                 # Tag/Shadow горим: 🟢ALIGNED / 🟡COUNTER гэж тэмдэглэнэ
-    hard_filter_setups: ["INTRADAY_IMPULSE_MOMENTUM"]
-    block_fade_against_strong_trend: true  # Хүчтэй уналт/өсөлтийн эсрэг 08:00 Fade-ийг хаана
-    ma_type: "SMA"                     # "SMA" эсвэл "EMA"
-    periods_5m: [9, 29, 99]
-    periods_15m: [9, 29]
-    require_stacked: false
-
-  # Rule A: Post-08:00 Pre-Funding Drift Fade
-  post_0800_pre_funding_drift_fade:
-    enabled: true
-    fade_window_start_ub: "08:00"
-    fade_window_end_ub: "08:15"
-    min_pre30_abs_pct: 0.40
-    max_pre30_abs_pct: 1.50
-    tp_pct: 0.70
-    sl_pct: 0.50
-    hold_min: 15
-
-  # Rule D: Trend Continuation MA Pullback Rejection (07:05-09:45)
-  ma_pullback_rejection:
-    enabled: true
-    start_ub: "07:05"
-    ma_type: "SMA"
-    periods: [9, 29, 99]
-    pullback_lookback_bars: 3
-    touch_tolerance_pct: 0.08
-    ma_slow_buffer_pct: 0.30
-    min_bar_log_ret_pct: 0.22
-    max_bar_log_ret_pct: 1.20
-    min_vol_ratio: 1.10
-    long_min_taker_buy_pct: 52.0
-    short_max_taker_buy_pct: 48.0
-    max_adverse_wick_ratio: 0.35       # Ёроол/оройн урт сүүлтэй лааг хаана
-    bb_period: 20
-    bb_climax_std: 2.3                 # Хэт сунасан BB гаднах цэгт хөөж орохгүй
-
-  # Rule B: Intraday 5m Impulse Momentum (07:05-09:45)
-  impulse_momentum:
-    enabled: true
-    start_ub: "07:05"                  # 08:05 -> 07:05 (өглөөний эхний цөмрөлтийг барина)
-    min_bar_log_ret_pct: 0.55          # 0.75 -> 0.55 (оновчтой 2σ цөмрөлтийн бүс)
-    max_bar_log_ret_pct: 1.80          # Хэт шатсан blow-off лааг хөөхгүй
-    min_vol_ratio: 1.7
-    long_min_taker_buy_pct: 58.0
-    short_max_taker_buy_pct: 42.0
-    max_adverse_wick_ratio: 0.35       # ZEC 09:20 шиг урт доод сүүлтэй SHORT зангыг хаана
-    bb_period: 20
-    bb_climax_std: 2.3
-
-  # Rule C: Mean Reversion Z-Score (optional)
-  zscore_reversion:
-    enabled: false
-    lookback_bars: 12
-    z_threshold: 2.2
-
+  session_start_ub: 07:00
+Copy path
+session_end_ub: 09:45
+Copy path
+max_signals_per_coin_per_day: 3
+Copy path
+execution_modes:
+Copy path
+0: MAKER
+Copy path
+1: TAKER
+Copy path
+cumulative_summary_filename: cumulative_strategy_summary.csv
+Copy path
+fetch_btc_1h_regime: true
+Copy path
+market_regime_use_primary_only: true
+Copy path
+ema_warmup_multiplier: 2
+Copy path
+default_tp_pct: 1
+Copy path
+default_sl_pct: 0.65
+Copy path
+default_hold_min: 20
+Copy path
+default_fill_timeout_min: 5
+Copy path
+ma_context:
+Copy path
+enabled: true
+Copy path
+hard_filter: false
+Copy path
+hard_filter_setups:1 item
+Copy path
+block_fade_against_strong_trend: true
+Copy path
+fail_closed_on_ma_unavailable: true
+Copy path
+require_htf_1h_4h: false
+Copy path
+enforce_interval_continuity: true
+Copy path
+ma_type: SMA
+Copy path
+periods_5m:3 items
+Copy path
+periods_15m:2 items
+Copy path
+require_stacked: false
+Copy path
+trade_plan:
+Copy path
+use_structural_sl: true
+Copy path
+swing_lookback_bars: 5
+Copy path
+sl_buffer_pct: 0.05
+Copy path
+min_sl_pct: 0.45
+Copy path
+max_sl_pct: 1.1
+Copy path
+rr_ratio: 1.5
+Copy path
+stretch_warn_rv_mult: 1.35
+Copy path
+stretch_warn_abs_pct: 1.8
+Copy path
+post_0800_pre_funding_drift_fade:
+Copy path
+enabled: true
+Copy path
+fade_window_start_ub: 08:00
+Copy path
+fade_window_end_ub: 08:15
+Copy path
+min_pre30_abs_pct: 0.4
+Copy path
+max_pre30_abs_pct: 1.5
+Copy path
+use_structural_sl: false
+Copy path
+tp_pct: 0.7
+Copy path
+sl_pct: 0.5
+Copy path
+hold_min: 15
+Copy path
+ma_pullback_rejection:
+Copy path
+enabled: true
+Copy path
+start_ub: 07:05
+Copy path
+ma_type: SMA
+Copy path
+periods:3 items
+Copy path
+pullback_lookback_bars: 3
+Copy path
+touch_tolerance_pct: 0.08
+Copy path
+ma_slow_buffer_pct: 0.3
+Copy path
+min_bar_log_ret_pct: 0.22
+Copy path
+max_bar_log_ret_pct: 1.2
+Copy path
+min_vol_ratio: 1.1
+Copy path
+long_min_taker_buy_pct: 52
+Copy path
+short_max_taker_buy_pct: 48
+Copy path
+max_adverse_wick_ratio: 0.35
+Copy path
+bb_period: 20
+Copy path
+bb_climax_std: 2.3
+Copy path
+impulse_momentum:
+Copy path
+enabled: true
+Copy path
+start_ub: 07:05
+Copy path
+min_bar_log_ret_pct: 0.55
+Copy path
+max_bar_log_ret_pct: 1.8
+Copy path
+min_vol_ratio: 1.7
+Copy path
+long_min_taker_buy_pct: 58
+Copy path
+short_max_taker_buy_pct: 42
+Copy path
+max_adverse_wick_ratio: 0.35
+Copy path
+bb_period: 20
+Copy path
+bb_climax_std: 2.3
+Copy path
+zscore_reversion:
+Copy path
+enabled: false
+Copy path
+lookback_bars: 12
+Copy path
+z_threshold: 2.2
 pre_entry_gate:
   max_spread_pct: 0.05
   max_book_age_ms: 2000
@@ -156,7 +239,14 @@ evaluator:
   conservative_sl_first: true
 
 telegram:
-  enabled: true                        # Requires TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID env vars
-  timeout_sec: 15
-  notify_on_no_trade_signals: true     # Send NO_TRADE gate blocks too (useful for paper audit)
-  notify_on_empty_snapshot: true
+  enabled: true
+Copy path
+timeout_sec: 15
+Copy path
+notify_on_empty_snapshot: true
+Copy path
+notify_on_no_trade_signals: false
+Copy path
+risk_usd_per_trade: 10
+Copy path
+display_leverage: 10
