@@ -45,28 +45,67 @@ scanner_0600:
 signal_generator:
   session_start_ub: "07:00"
   session_end_ub: "09:45"
-  max_signals_per_coin_per_day: 2      # Atomically enforced inside SQLite BEGIN IMMEDIATE transaction
-  max_signal_retries: 0
+  max_signals_per_coin_per_day: 3
   execution_modes: ["MAKER", "TAKER"]
-  default_tp_pct: 0.70
-  default_sl_pct: 0.45
-  default_hold_min: 10
+  default_tp_pct: 1.00                 # 0.70 -> 1.00 (өндөр савалгаатай үед трендээ гүйцэд авна)
+  default_sl_pct: 0.65                 # 0.45 -> 0.65 (хэвийн 5m сүүлд цохиулахаас хамгаална)
+  default_hold_min: 20                 # 10 -> 20 (07:05-07:38 нээлттэй + 08:00 funding давхцахгүй)
   default_fill_timeout_min: 5
 
+  # Multi-timeframe MA context: 15m MA(9,29) + 5m MA(9,29,99)
+  ma_context:
+    enabled: true
+    hard_filter: false                 # Tag/Shadow горим: 🟢ALIGNED / 🟡COUNTER гэж тэмдэглэнэ
+    hard_filter_setups: ["INTRADAY_IMPULSE_MOMENTUM"]
+    block_fade_against_strong_trend: true  # Хүчтэй уналт/өсөлтийн эсрэг 08:00 Fade-ийг хаана
+    ma_type: "SMA"                     # "SMA" эсвэл "EMA"
+    periods_5m: [9, 29, 99]
+    periods_15m: [9, 29]
+    require_stacked: false
+
+  # Rule A: Post-08:00 Pre-Funding Drift Fade
   post_0800_pre_funding_drift_fade:
     enabled: true
-    fade_window_start_ub: "08:00"      # Tolerates GitHub Actions cron delay (08:00..08:15)
-    fade_window_end_ub: "08:15"        # Strictly reads 07:30..07:55 closed bars + SQLite dedup
+    fade_window_start_ub: "08:00"
+    fade_window_end_ub: "08:15"
     min_pre30_abs_pct: 0.40
     max_pre30_abs_pct: 1.50
+    tp_pct: 0.70
+    sl_pct: 0.50
+    hold_min: 15
 
+  # Rule D: Trend Continuation MA Pullback Rejection (07:05-09:45)
+  ma_pullback_rejection:
+    enabled: true
+    start_ub: "07:05"
+    ma_type: "SMA"
+    periods: [9, 29, 99]
+    pullback_lookback_bars: 3
+    touch_tolerance_pct: 0.08
+    ma_slow_buffer_pct: 0.30
+    min_bar_log_ret_pct: 0.22
+    max_bar_log_ret_pct: 1.20
+    min_vol_ratio: 1.10
+    long_min_taker_buy_pct: 52.0
+    short_max_taker_buy_pct: 48.0
+    max_adverse_wick_ratio: 0.35       # Ёроол/оройн урт сүүлтэй лааг хаана
+    bb_period: 20
+    bb_climax_std: 2.3                 # Хэт сунасан BB гаднах цэгт хөөж орохгүй
+
+  # Rule B: Intraday 5m Impulse Momentum (07:05-09:45)
   impulse_momentum:
     enabled: true
-    min_bar_log_ret_pct: 0.75
-    min_vol_ratio: 1.8
+    start_ub: "07:05"                  # 08:05 -> 07:05 (өглөөний эхний цөмрөлтийг барина)
+    min_bar_log_ret_pct: 0.55          # 0.75 -> 0.55 (оновчтой 2σ цөмрөлтийн бүс)
+    max_bar_log_ret_pct: 1.80          # Хэт шатсан blow-off лааг хөөхгүй
+    min_vol_ratio: 1.7
     long_min_taker_buy_pct: 58.0
     short_max_taker_buy_pct: 42.0
+    max_adverse_wick_ratio: 0.35       # ZEC 09:20 шиг урт доод сүүлтэй SHORT зангыг хаана
+    bb_period: 20
+    bb_climax_std: 2.3
 
+  # Rule C: Mean Reversion Z-Score (optional)
   zscore_reversion:
     enabled: false
     lookback_bars: 12
